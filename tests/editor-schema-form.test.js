@@ -110,7 +110,7 @@ test("parseConfigBody: checkbox absent → explicit false for every declared boo
   assert.equal(result.ok, true, JSON.stringify(result.errors));
   assert.equal(result.config.showSocial, false);
   assert.equal(result.config.showAvatar, false);
-  assert.equal(result.config.showSocialLinks, false);
+  assert.equal("showSocialLinks" in result.config, false, "not offered, so not stored");
   assert.equal(result.config.ctaText, "Hi");
 });
 
@@ -179,7 +179,7 @@ test("parseConfigBody: null/undefined body treated as empty (booleans still expl
     const result = parseConfigBody(body, blockSchema("hero"));
     assert.equal(result.ok, true, JSON.stringify(result.errors));
     assert.deepEqual(result.config, {
-      showAvatar: false, showSocialLinks: false, showSocial: false,
+      showAvatar: false, showSocial: false,
     });
   }
 });

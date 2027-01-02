@@ -2967,3 +2967,30 @@ test("publishing a SINGLETON surface still writes its per-doc artifact (no pages
   assert.equal(docWrites[0]._id, "homepage");
   assert.equal(arrayWrites.length, 0, "no pages array rewrite for a singleton");
 });
+
+// ---- sidebars: from nothing, to empty, and back ----
+
+for (const [surface, id] of [["listing", "collection:default"], ["posttype", "posttype:default"]]) {
+  test(`${surface}: a first block can be added, the last one removed, and both published`, async () => {
+    const ik = makeIndiekit({ compositions: [] });
+    const written = [];
+    const router = makeRouter(ik, { writeArtifact: async (doc) => written.push(doc) });
+    const view = async () => (await callRoute(router, "get", `/${surface}`)).rendered.locals;
+    const doc = () => ik._db.stores.compositions.get(id);
+
+    assert.equal((await view()).noComposition, undefined, "the editor opens without a stored sidebar");
+
+    const added = await callRoute(router, "post", `/${surface}/blocks/add`, { type: "recent-posts", zone: "sidebar" });
+    assert.equal(flag(added, "error"), null);
+    const block = doc().draftTree.children[0].children[0];
+    assert.equal(block.type, "recent-posts");
+    assert.equal(flag(await callRoute(router, "post", `/${surface}/publish`), "error"), null);
+    assert.equal(doc().status, "published");
+
+    const removed = await callRoute(router, "post", `/${surface}/blocks/${block.id}/remove`);
+    assert.equal(flag(removed, "error"), null);
+    assert.equal((await view()).customTree, undefined, "an empty sidebar is not read-only");
+    assert.equal(flag(await callRoute(router, "post", `/${surface}/publish`), "error"), null);
+    assert.deepEqual(doc().tree.children, []);
+  });
+}
