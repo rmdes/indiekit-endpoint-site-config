@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseIdentityBody } from "../lib/controllers/identity.js";
+import { readFileSync } from "node:fs";
+import { parseIdentityBody, parsePicturesBody } from "../lib/controllers/identity.js";
 
 test("parseIdentityBody picks up rich fields", () => {
   const body = {
@@ -68,4 +69,21 @@ test("parseIdentityBody accepts images by path on this site", () => {
     assert.equal(avatar(bad), "", bad);
   }
   assert.equal(parseIdentityBody({ defaultOgImage: "/media/card.png" }).defaultOgImage, "/media/card.png");
+});
+
+test("logo and icon: read when the form has them, left alone when it does not", () => {
+  assert.deepEqual(parsePicturesBody({ logo: " /media/logo.png ", favicon: "javascript:alert(1)" }), { logo: "/media/logo.png", favicon: "" });
+  assert.deepEqual(parsePicturesBody({ name: "X" }), {});
+});
+
+test("the browser can check the picture fields, and agrees with the server", () => {
+  const view = readFileSync(new URL("../views/site-config-identity.njk", import.meta.url), "utf8");
+  const patterns = [...view.matchAll(/ pattern="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(patterns.length, 4); // avatar, logo, icon, share image
+  for (const pattern of patterns) {
+    const allowed = new RegExp(`^(?:${pattern})$`, "v"); // as browsers compile it
+    for (const value of ["/media/me.jpg", "https://a.example/me.jpg", "//evil.example/x", "me.jpg", "javascript:alert(1)"]) {
+      assert.equal(allowed.test(value), parseIdentityBody({ avatar: value }).avatar === value, value);
+    }
+  }
 });

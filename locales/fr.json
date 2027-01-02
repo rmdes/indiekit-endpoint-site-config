@@ -124,7 +124,18 @@
       },
       "description": "Description",
       "tagline": "Slogan",
-      "defaultOgImage": "Image OpenGraph par défaut",
+      "logo": {
+        "label": "Logo",
+        "hint": "Affiché devant le titre du site, et transmis aux moteurs de recherche. Une adresse complète, ou un chemin sur ce site comme /media/logo.png"
+      },
+      "favicon": {
+        "label": "Icône du site",
+        "hint": "La petite image dans l'onglet du navigateur. Carrée, PNG ou SVG"
+      },
+      "defaultOgImage": {
+        "label": "Image de partage par défaut",
+        "hint": "Affichée quand une page sans image est partagée, 1200 sur 630 pixels. Laissez vide pour utiliser la carte faite avec le nom et les couleurs du site"
+      },
       "locale": "Langue (ISO 639-1)",
       "timezone": "Fuseau horaire (IANA)"
     },
