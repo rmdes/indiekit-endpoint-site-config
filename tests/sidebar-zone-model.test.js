@@ -131,9 +131,12 @@ test("custom: extra unknown key on the complementary container (rebuild would lo
   assert.equal(sidebarZoneModel.recognize(mangled).custom, true);
 });
 
-test("custom: root has zero children (no complementary child)", () => {
+test("an emptied sidebar stays editable, and round-trips", () => {
   const tree = { block: "container", id: "c_root", as: "stack", role: "root", children: [] };
-  assert.equal(sidebarZoneModel.recognize(tree).custom, true);
+  const zones = sidebarZoneModel.recognize(tree);
+  assert.equal(zones.custom, undefined);
+  assert.deepEqual(zones.sidebar, []);
+  assert.deepEqual(sidebarZoneModel.build(zones, { idFactory: () => "unused" }), tree);
 });
 
 test("recognize never throws on garbage input — returns custom", () => {

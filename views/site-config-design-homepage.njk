@@ -191,10 +191,12 @@
     </form>
 
     {# Recipes (replace the current draft) #}
+    {% if recipes.length %}
     {% call details({ classes: "sc-recipes-disclosure", summary: __("siteConfig.design.recipes.title") }) %}
       <p>{{ __("siteConfig.design.recipes.intro") }}</p>
       {{ recipeForms(recipes, true) }}
     {% endcall %}
+    {% endif %}
 
     {# Arrangement picker: advanced mode AND a surface that has an arrangement
        axis (6.3-T2 capability gate). Homepage supportsArrangement is truthy, so
