@@ -18,7 +18,9 @@ import { maybeBackfillIdentity } from "./lib/storage/backfill-identity.js";
 import { migrateV3toV4 } from "./lib/storage/migrate-v3-to-v4.js";
 import { reseedListingComposition, reseedSidebarSurface } from "./lib/storage/reseed-sidebar-surface.js";
 import { migrateCvPage } from "./lib/storage/migrate-cv-page.js";
+import { removeShowSocialLinks } from "./lib/storage/migrate-hero-social.js";
 
+import { dataPath         } from "./lib/render/data-path.js";
 import { writeThemeCss    } from "./lib/render/write-theme-css.js";
 import { writeCriticalCss } from "./lib/render/write-critical-css.js";
 import { writeSiteJson    } from "./lib/render/write-site-json.js";
@@ -40,9 +42,6 @@ const defaults = {
 
 export default class SiteConfigEndpoint {
   name = "Site Config endpoint";
-
-  #indiekit;
-  #routes;
 
   constructor(options = {}) {
     this.options = { ...defaults, ...options };
@@ -95,69 +94,77 @@ export default class SiteConfigEndpoint {
     protectedRouter.use("/categories", categoriesRouter(Indiekit));
     protectedRouter.use("/api",        adminApiRouter(Indiekit));
 
-    this.#routes = protectedRouter;
-    this.#indiekit = Indiekit;
+    this.routes = protectedRouter;
 
     // Category Governance L1 wiring: publish the canonical category list to
     // Indiekit.publication.categories so normalise-on-write (jf2.js) and the
     // ?q=category typeahead fold authored categories to existing casing. The
     // census reads every .md file in the content directory, once, at startup.
     refreshPublicationCategories(Indiekit);
+
+    // The plugins after this one are not loaded yet, and the database opens after
+    // plugins initialise. Wait for both, like the CV plugin does for its file.
+    this._waiting = setInterval(() => {
+      // Set once every plugin is loaded
+      if (!Indiekit.publication.postTemplate) return;
+      this._catalog ??= this.#writeCatalog(Indiekit);
+      if (!Indiekit.database) return;
+      clearInterval(this._waiting);
+      this._started = this.#start(Indiekit);
+    }, 5000);
+  }
+
+  destroy() {
+    clearInterval(this._waiting);
   }
 
   /**
-   * Indiekit reads this once, when every plugin is loaded and the database is
-   * open. That is the moment to do the start-up work: during `init()` the
-   * plugins after this one are not there yet and, from 1.0.0-beta.33, neither
-   * is the database.
+   * Find the blocks of all plugins. They are needed without a database too: the
+   * site build only shows blocks that are in this file.
+   *
+   * @param {object} Indiekit - Indiekit instance
+   * @returns {Promise<object[]|undefined>} The blocks, or nothing when that failed
    */
-  get routes() {
-    this.started ??= this.#start(this.#indiekit);
-    return this.#routes;
+  async #writeCatalog(Indiekit) {
+    try {
+      const { catalog } = scanPlugins(Indiekit, this);
+      await writeBlockCatalogJson(catalog, dataPath(Indiekit, "block-catalog.json"));
+      return catalog;
+    } catch (error) {
+      console.warn("[site-config] plugin discovery/catalog write failed:", error?.message ?? String(error));
+      return Indiekit.config.application.blockCatalog;
+    }
   }
 
   /**
    * Bring stored settings up to date and write the files the site is built from.
+   * Only with a database: without one every setting reads as its default, and
+   * those would replace the site's name, colours and homepage.
    * Nothing here stops Indiekit: each step reports its own failure.
    *
    * @param {object} Indiekit - Indiekit instance
    * @returns {Promise<void>}
    */
   async #start(Indiekit) {
-    const data = path.join(this.options.contentDir, "_data");
-    const compositions = path.join(data, "compositions");
-
-    for (const directory of [data, compositions]) {
+    for (const directory of [dataPath(Indiekit), dataPath(Indiekit, "compositions")]) {
       const removed = await removeStagingFiles(directory);
       if (removed > 0) console.log(`[site-config] removed ${removed} unfinished files from ${directory}`);
     }
 
-    // Without a database every setting reads as its default. Writing those
-    // would replace the site's name, colours and homepage with empty ones.
-    if (Indiekit.database) {
-      try {
-        await maybeSeedFromEnv(Indiekit);
-        await maybeBackfillIdentity(Indiekit);
-        const config   = await getSiteConfig(Indiekit);
-        const homepage = await getHomepageConfig(Indiekit);
-        await writeThemeCss(config, path.join(data, "theme.css"));
-        await writeCriticalCss(config, path.join(data, "critical.css"));
-        await writeSiteJson(config, path.join(data, "site-config.json"));
-        await writeHomepageJson(homepage, path.join(data, "homepage.json"));
-      } catch (error) {
-        console.warn("[site-config] initial render skipped:", error.message);
-      }
-    } else {
-      console.warn("[site-config] no database: the site's settings files are left as they are");
+    try {
+      await maybeSeedFromEnv(Indiekit);
+      await maybeBackfillIdentity(Indiekit);
+      const config   = await getSiteConfig(Indiekit);
+      const homepage = await getHomepageConfig(Indiekit);
+      await writeThemeCss(config, dataPath(Indiekit, "theme.css"));
+      await writeCriticalCss(config, dataPath(Indiekit, "critical.css"));
+      await writeSiteJson(config, dataPath(Indiekit, "site-config.json"));
+      await writeHomepageJson(homepage, dataPath(Indiekit, "homepage.json"));
+    } catch (error) {
+      console.warn("[site-config] initial render skipped:", error.message);
     }
 
-    let catalog;
-    try {
-      ({ catalog } = scanPlugins(Indiekit, this));
-      await writeBlockCatalogJson(catalog, path.join(data, "block-catalog.json"));
-    } catch (error) {
-      console.warn("[site-config] plugin discovery/catalog write failed:", error?.message ?? String(error));
-    }
+    const catalog = await this._catalog;
 
     // Dual-running v3 → v4 migration (spec §7). SAFE BY CONSTRUCTION on
     // every boot: seed-if-absent never touches the v3 doc and never
@@ -200,6 +207,15 @@ export default class SiteConfigEndpoint {
       } catch (error) {
         console.warn("[site-config] v4 migration failed:", error?.message ?? String(error));
       }
+    }
+
+    // One-time: saved pages carry a hero setting that no longer exists, and a
+    // page with an unknown setting cannot be published.
+    try {
+      const cleaned = await removeShowSocialLinks(Indiekit.database);
+      if (cleaned > 0) console.log(`[site-config] removed an old hero setting from ${cleaned} pages`);
+    } catch (error) {
+      console.warn("[site-config] old hero setting not removed:", error?.message ?? String(error));
     }
 
     // 6.3-T7 one-time forced re-seed (design D7 option a): carry the
@@ -285,7 +301,7 @@ export default class SiteConfigEndpoint {
       // writing that would activate the theme's v4 path with an empty artifact).
       // posttype:default IS now a live surface (registered in T2, re-seeded just
       // above) and is written here to posttype-default.json.
-      const written = db ? await writeCompositionArtifacts(db, { outputDir: compositions }) : [];
+      const written = db ? await writeCompositionArtifacts(db, { outputDir: dataPath(Indiekit, "compositions") }) : [];
       for (const surfaceId of written) {
         console.log(`[site-config] composition artifact written: ${surfaceId}`);
       }
@@ -298,7 +314,7 @@ export default class SiteConfigEndpoint {
       // (writeCompositionArtifacts cannot enumerate N page:<slug> docs). Boot
       // self-heals the array on every start; an empty published set writes [].
       if (db) {
-        const pagesPath = await writePagesJson(db, compositions);
+        const pagesPath = await writePagesJson(db, dataPath(Indiekit, "compositions"));
         console.log(`[site-config] pages artifact written: ${pagesPath}`);
       }
     } catch (error) {

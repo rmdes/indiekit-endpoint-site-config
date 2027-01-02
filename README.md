@@ -129,11 +129,10 @@ Block config schemas use a deliberately tiny subset of JSON Schema 2020-12. Anyt
 | Allowed | Values |
 |---------|--------|
 | Property types | `string`, `integer`, `number`, `boolean`, `array` (of strings only — `items: { type: "string" }` exactly) |
-| Property keywords | `type`, `enum`, `default`, `minimum`, `maximum`, `maxLength`, `title`, `description`, `items`, `x-control`, `x-advanced`, `x-hidden` |
+| Property keywords | `type`, `enum`, `default`, `minimum`, `maximum`, `maxLength`, `title`, `description`, `items`, `x-control`, `x-advanced` |
 | Top-level keywords | `type: "object"`, `additionalProperties: false` (**mandatory**), `properties`, `required` |
 | `x-control` | `textarea`, `markdown`, `color`, `post-type-picker` |
 | `x-advanced` | boolean — marks a field for the editor's "advanced" disclosure |
-| `x-hidden` | boolean — accepted from saved pages, but not shown in the editor |
 
 Gotchas the validator enforces:
 

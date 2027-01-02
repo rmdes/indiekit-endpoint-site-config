@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, readdir, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { setImmediate as tick } from "node:timers/promises";
 
 import SiteConfigEndpoint from "../index.js";
 import { writeAtomic, removeStagingFiles } from "../lib/render/write-atomic.js";
@@ -37,7 +36,25 @@ function fakeIndiekit(database = false) {
 const identity = { name: "Ada", avatar: "https://a.example/a.png", bio: "Hi" };
 const stored = () => ({ siteConfig: { primary: { _id: "primary", identity } } });
 
-test("without a database, files that exist are left alone", async () => {
+/** Start the plugin; `later` is what happens before the first check */
+async function start(t, indiekit, contentDir, later = () => {}) {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const endpoint = new SiteConfigEndpoint({ contentDir });
+  await endpoint.init(indiekit);
+  await later();
+  const check = async () => {
+    t.mock.timers.tick(5000);
+    await endpoint._catalog;
+    await endpoint._started;
+  };
+  await check();
+  t.after(() => endpoint.destroy());
+  return { endpoint, check };
+}
+const loaded = (indiekit) => { indiekit.publication.postTemplate = () => {}; };
+const read = async (contentDir, file) => JSON.parse(await readFile(path.join(contentDir, "_data", file), "utf8"));
+
+test("without a database, settings files are left alone; the blocks are known", async (t) => {
   const contentDir = await temporary();
   const data = path.join(contentDir, "_data");
   await mkdir(data);
@@ -45,61 +62,87 @@ test("without a database, files that exist are left alone", async () => {
   for (const file of files) await writeFile(path.join(data, file), "kept");
 
   const indiekit = fakeIndiekit(false);
-  const endpoint = new SiteConfigEndpoint({ contentDir });
-  await endpoint.init(indiekit);
-  assert.ok(endpoint.routes);
-  await endpoint.started;
+  const { check } = await start(t, indiekit, contentDir, () => loaded(indiekit));
+  await check();
 
   for (const file of files) {
     assert.equal(await readFile(path.join(data, file), "utf8"), "kept", file);
   }
+  assert.ok((await read(contentDir, "block-catalog.json")).blocks.length > 0);
 });
 
-test("a database that opens after the plugins is used (Indiekit beta.33)", async () => {
+test("waits for the other plugins and for the database, in any order", async (t) => {
   const contentDir = await temporary();
-  const indiekit = fakeIndiekit(false);
-  const endpoint = new SiteConfigEndpoint({ contentDir });
-  await endpoint.init(indiekit);
-  await tick();
-  indiekit.database = fakeDatabase(stored());
-  assert.ok(endpoint.routes);
-  await endpoint.started;
+  const { BUILTIN_BLOCKS } = await import("../lib/presets/builtin-blocks.js");
+  const indiekit = fakeIndiekit(fakeDatabase(stored()));
+  const { check } = await start(t, indiekit, contentDir);
+  await assert.rejects(read(contentDir, "site-config.json"), "not before every plugin is loaded");
 
-  const site = JSON.parse(await readFile(path.join(contentDir, "_data/site-config.json"), "utf8"));
-  assert.equal(site.identity.name, "Ada");
+  const { database } = indiekit;
+  indiekit.database = false;
+  indiekit.addEndpoint({ name: "Later", blocks: [{ ...BUILTIN_BLOCKS[0], id: "later" }] });
+  loaded(indiekit);
+  await check();
+  await assert.rejects(read(contentDir, "site-config.json"), "not before the database is open");
+
+  indiekit.database = database;
+  await check();
+  assert.equal((await read(contentDir, "site-config.json")).identity.name, "Ada");
+  assert.ok((await read(contentDir, "block-catalog.json")).blocks.some((block) => block.id === "later"));
 });
 
-test("blocks of plugins that load later are in the catalogue", async () => {
+test("starts once, and destroy() ends the waiting", async (t) => {
   const contentDir = await temporary();
   const indiekit = fakeIndiekit(fakeDatabase(stored()));
-  const endpoint = new SiteConfigEndpoint({ contentDir });
-  await endpoint.init(indiekit);
-  await tick();
-  const { BUILTIN_BLOCKS } = await import("../lib/presets/builtin-blocks.js");
-  indiekit.addEndpoint({ name: "Later", blocks: [{ ...BUILTIN_BLOCKS[0], id: "later" }] });
-  assert.ok(endpoint.routes);
-  await endpoint.started;
+  const { endpoint, check } = await start(t, indiekit, contentDir, () => loaded(indiekit));
+  const first = endpoint._started;
+  await check();
+  assert.equal(endpoint._started, first);
 
-  const catalog = JSON.parse(await readFile(path.join(contentDir, "_data/block-catalog.json"), "utf8"));
-  assert.ok(catalog.blocks.some((block) => block.id === "later"));
+  const other = new SiteConfigEndpoint({ contentDir });
+  await other.init(indiekit);
+  other.destroy();
+  t.mock.timers.tick(5000);
+  assert.equal(other._started, undefined);
 });
 
-test("a second start changes no file", async () => {
+test("a second start changes no file", async (t) => {
   const contentDir = await temporary();
   const data = path.join(contentDir, "_data");
   const database = fakeDatabase(stored());
-  const start = async () => {
-    const endpoint = new SiteConfigEndpoint({ contentDir });
-    await endpoint.init(fakeIndiekit(database));
-    assert.ok(endpoint.routes);
-    assert.equal(endpoint.routes, endpoint.routes);
-    await endpoint.started;
-    const files = (await readdir(data, { recursive: true })).filter((f) => /\.(json|css)$/.test(f));
-    return Promise.all(files.map(async (f) => [f, (await stat(path.join(data, f))).mtimeMs, await readFile(path.join(data, f), "utf8")]));
+  const files = async () => {
+    const names = (await readdir(data, { recursive: true })).filter((f) => /\.(json|css)$/.test(f));
+    return Promise.all(names.map(async (f) => [f, (await stat(path.join(data, f))).mtimeMs, await readFile(path.join(data, f), "utf8")]));
   };
-  const first = await start();
+  const once = async () => {
+    const indiekit = fakeIndiekit(database);
+    loaded(indiekit);
+    const endpoint = new SiteConfigEndpoint({ contentDir });
+    await endpoint.init(indiekit);
+    t.mock.timers.tick(5000);
+    await endpoint._started;
+  };
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  await once();
+  const first = await files();
   assert.ok(first.length >= 6);
-  assert.deepEqual(await start(), first);
+  await once();
+  assert.deepEqual(await files(), first);
+});
+
+test("a saved page loses the old hero setting, in its draft and earlier versions too", async () => {
+  const { removeShowSocialLinks } = await import("../lib/storage/migrate-hero-social.js");
+  const hero = { block: "section", id: "h", type: "hero", config: { showSocial: true, showSocialLinks: true } };
+  const tree = { block: "container", id: "r", children: [hero] };
+  const updates = [];
+  const db = { collection: () => ({
+    find: () => ({ toArray: async () => [{ _id: "homepage", tree, history: [{ tree, label: "x" }] }, { _id: "page:x", tree: { children: [] } }] }),
+    updateOne: async (query, change) => updates.push([query, change]),
+  }) };
+  assert.equal(await removeShowSocialLinks(db), 1);
+  const clean = { ...tree, children: [{ ...hero, config: { showSocial: true } }] };
+  assert.deepEqual(updates, [[{ _id: "homepage" }, { $set: { tree: clean, history: [{ tree: clean, label: "x" }] } }]]);
+  assert.equal(hero.config.showSocialLinks, true, "the original is not changed in place");
 });
 
 test("writeAtomic leaves no staging file when it fails", async () => {

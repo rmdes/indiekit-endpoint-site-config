@@ -18,6 +18,7 @@ import {
   prependHistory,
   HISTORY_LIMIT,
   RESET_SECTIONS,
+  parsePicturesBody,
 } from "../lib/controllers/branding.js";
 import { renderSiteJson } from "../lib/render/write-site-json.js";
 import { ROLE_KEYS, DEFAULTS } from "../lib/storage/defaults-site.js";
@@ -365,4 +366,9 @@ test("renderSiteJson still strips updatedBy (regression)", () => {
 test("a saved version of the colours does not hold the logo and the icon", () => {
   const { snapshot } = buildHistorySnapshot({ mode: "dark", logo: "/l.png", favicon: "/i.png" }, "me");
   assert.deepEqual(snapshot, { mode: "dark" });
+});
+
+test("logo and icon: read when the form has them, left alone when it does not", () => {
+  assert.deepEqual(parsePicturesBody({ logo: " /media/logo.png ", favicon: "javascript:alert(1)" }), { logo: "/media/logo.png", favicon: "" });
+  assert.deepEqual(parsePicturesBody({ mode: "dark" }), {});
 });

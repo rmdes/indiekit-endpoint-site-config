@@ -235,7 +235,7 @@
       </div>
       <div class="field field--full">
         <label class="field__label" for="avatar">{{ __("siteConfig.identity.profile.avatar.label") }}</label>
-        <input class="field__input" type="text" pattern="(https?:\/)?\/[^\/\s\\]\S*" id="avatar" name="avatar" value="{{ config.identity.avatar or '' }}">
+        <input class="field__input" type="text" pattern="{{ imagePattern }}" id="avatar" name="avatar" value="{{ config.identity.avatar or '' }}">
         <p class="field__hint">{{ __("siteConfig.identity.profile.avatar.hint") }}</p>
       </div>
       <div class="field">
@@ -353,20 +353,8 @@
         <p class="field__hint">e.g. UTC, Europe/Paris, America/New_York</p>
       </div>
       <div class="field field--full">
-        <label class="field__label" for="logo">{{ __('siteConfig.identity.logo.label') }}</label>
-        <input class="field__input" type="text" pattern="(https?:\/)?\/[^\/\s\\]\S*" id="logo" name="logo"
-               value="{{ config.branding.logo or '' }}">
-        <p class="field__hint">{{ __('siteConfig.identity.logo.hint') }}</p>
-      </div>
-      <div class="field field--full">
-        <label class="field__label" for="favicon">{{ __('siteConfig.identity.favicon.label') }}</label>
-        <input class="field__input" type="text" pattern="(https?:\/)?\/[^\/\s\\]\S*" id="favicon" name="favicon"
-               value="{{ config.branding.favicon or '' }}">
-        <p class="field__hint">{{ __('siteConfig.identity.favicon.hint') }}</p>
-      </div>
-      <div class="field field--full">
         <label class="field__label" for="defaultOgImage">{{ __('siteConfig.identity.defaultOgImage.label') }}</label>
-        <input class="field__input" type="text" pattern="(https?:\/)?\/[^\/\s\\]\S*" id="defaultOgImage" name="defaultOgImage"
+        <input class="field__input" type="text" pattern="{{ imagePattern }}" id="defaultOgImage" name="defaultOgImage"
                value="{{ config.identity.defaultOgImage or '' }}">
         <p class="field__hint">{{ __('siteConfig.identity.defaultOgImage.hint') }}</p>
       </div>
