@@ -359,5 +359,5 @@ test("renderSiteJson still strips updatedBy (regression)", () => {
   const json = renderSiteJson(config);
   const parsed = JSON.parse(json);
   assert.equal(parsed.updatedBy, undefined);
-  assert.equal(parsed.updatedAt, "2026-05-01T00:00:00Z");
+  assert.equal(parsed.updatedAt, undefined);
 });

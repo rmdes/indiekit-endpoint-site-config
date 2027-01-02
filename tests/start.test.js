@@ -119,3 +119,10 @@ test("removeStagingFiles removes only our own old staging files", async () => {
   assert.equal(await removeStagingFiles(directory), 1);
   assert.deepEqual((await readdir(directory)).sort(), ["other.tmp", "theme.css", "theme.css.ffffffffffff.tmp"]);
 });
+
+test("saving the same settings again gives the same file", async () => {
+  const { renderSiteJson } = await import("../lib/render/write-site-json.js");
+  const { mergeWithDefaults } = await import("../lib/storage/get-site-config.js");
+  const render = (updatedAt) => renderSiteJson({ ...mergeWithDefaults({ identity }), updatedAt });
+  assert.equal(render("2027-01-01T00:00:00.000Z"), render("2027-01-02T00:00:00.000Z"));
+});
