@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mergeWithDefaults } from "../lib/storage/get-site-config.js";
+import { saveSiteConfig } from "../lib/storage/save-site-config.js";
 import { DEFAULTS, ROLE_KEYS, emptyRoles } from "../lib/storage/defaults-site.js";
 
 test("mergeWithDefaults returns defaults when input is empty", () => {
@@ -102,4 +103,17 @@ test("ROLE_KEYS contains all 10 Tier 2 roles per the v2 spec", () => {
 test("DEFAULTS.branding.history starts as an empty array", () => {
   assert.ok(Array.isArray(DEFAULTS.branding.history));
   assert.equal(DEFAULTS.branding.history.length, 0);
+});
+
+test("saveSiteConfig: a category put back to auto stays auto, the rest is kept", async () => {
+  let stored = { _id: "primary", identity: { name: "Ada" }, categories: { threshold: 3, overrides: { art: { feed: true }, tech: { feed: false } } } };
+  const Indiekit = { database: { collection: () => ({
+    findOne: async () => stored,
+    replaceOne: async (_filter, doc) => { stored = doc; },
+  }) } };
+  await saveSiteConfig(Indiekit, { categories: { threshold: 3, overrides: { tech: { feed: false } } } });
+  assert.deepEqual(stored.categories.overrides, { tech: { feed: false } });
+  assert.equal(stored.identity.name, "Ada");
+  await saveSiteConfig(Indiekit, { identity: { name: "Bea" } });
+  assert.deepEqual(stored.categories.overrides, { tech: { feed: false } });
 });

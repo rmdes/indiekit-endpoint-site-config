@@ -262,8 +262,7 @@ test("renderSiteJson emits the structure Eleventy templates expect", () => {
   });
   const json = JSON.parse(renderSiteJson(config));
   // The v3 artifact contract: schemaVersion, identity, branding (no history),
-  // navigation, features, and updatedAt when present. `updatedAt` is omitted
-  // here because mergeWithDefaults({}) leaves it undefined (JSON drops it).
+  // navigation and features. No save time: it would rebuild the whole site.
   assert.deepEqual(
     Object.keys(json).sort(),
     ["branding", "features", "identity", "navigation", "schemaVersion"],
@@ -280,7 +279,7 @@ test("renderSiteJson emits the structure Eleventy templates expect", () => {
   assert.equal(json.features.aiTransparencyUrl, "/ai");
 });
 
-test("renderSiteJson strips updatedBy but keeps updatedAt", () => {
+test("renderSiteJson strips updatedBy and updatedAt", () => {
   const config = mergeWithDefaults({ identity: { name: "test" } });
   const configWithMeta = {
     ...config,
@@ -289,7 +288,7 @@ test("renderSiteJson strips updatedBy but keeps updatedAt", () => {
   };
   const json = JSON.parse(renderSiteJson(configWithMeta));
   assert.equal(json.updatedBy, undefined);
-  assert.equal(json.updatedAt, "2026-01-15T12:00:00.000Z");
+  assert.equal(json.updatedAt, undefined);
 });
 
 test("renderSiteJson preserves schemaVersion 3 in v3 schema", () => {

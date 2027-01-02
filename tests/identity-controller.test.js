@@ -59,3 +59,13 @@ test("parseIdentityBody rejects javascript: URLs", () => {
   const id = parseIdentityBody(body);
   assert.equal(id.url, ""); // invalid URL → empty
 });
+
+test("parseIdentityBody accepts images by path on this site", () => {
+  const avatar = (value) => parseIdentityBody({ avatar: value }).avatar;
+  assert.equal(avatar(" /media/me.jpg "), "/media/me.jpg");
+  assert.equal(avatar("https://a.example/me.jpg"), "https://a.example/me.jpg");
+  for (const bad of ["//evil.example/me.jpg", "/\\evil.example", "javascript:alert(1)", "me.jpg", "/a b"]) {
+    assert.equal(avatar(bad), "", bad);
+  }
+  assert.equal(parseIdentityBody({ defaultOgImage: "/media/card.png" }).defaultOgImage, "/media/card.png");
+});

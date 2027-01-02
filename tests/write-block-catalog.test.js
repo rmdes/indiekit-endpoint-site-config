@@ -14,10 +14,10 @@ const ENTRY = {
   secretInternal: "never-serialize-me",
 };
 
-test("serializes the whitelist only, sorted by id, with generatedAt", () => {
+test("serializes the whitelist only, sorted by id, without a timestamp", () => {
   const json = JSON.parse(renderBlockCatalog([ENTRY, { ...ENTRY, id: "a-block" }]));
   assert.equal(json.catalogVersion, 1);
-  assert.ok(json.generatedAt.match(/^\d{4}-\d{2}-\d{2}T/)); // ISO string (workspace convention)
+  assert.ok(!("generatedAt" in json)); // it would cause a full site build at every start
   assert.deepEqual(json.blocks.map((b) => b.id), ["a-block", "z-block"]);
   assert.equal("secretInternal" in json.blocks[0], false);
   assert.equal("sourcePlugin" in json.blocks[0], false);
@@ -50,12 +50,10 @@ test("the real BUILTIN_BLOCKS array round-trips as valid JSON with 16 blocks", (
   assert.deepEqual(ids, [...ids].sort((a, b) => a.localeCompare(b)));
 });
 
-test("output is deterministic modulo generatedAt", () => {
+test("output is deterministic", () => {
   const entries = [ENTRY, { ...ENTRY, id: "a-block" }];
   const first = JSON.parse(renderBlockCatalog(entries));
   const second = JSON.parse(renderBlockCatalog(entries));
-  delete first.generatedAt;
-  delete second.generatedAt;
   assert.deepEqual(first, second);
 });
 
