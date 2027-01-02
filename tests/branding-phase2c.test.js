@@ -361,3 +361,8 @@ test("renderSiteJson still strips updatedBy (regression)", () => {
   assert.equal(parsed.updatedBy, undefined);
   assert.equal(parsed.updatedAt, undefined);
 });
+
+test("a saved version of the colours does not hold the logo and the icon", () => {
+  const { snapshot } = buildHistorySnapshot({ mode: "dark", logo: "/l.png", favicon: "/i.png" }, "me");
+  assert.deepEqual(snapshot, { mode: "dark" });
+});
