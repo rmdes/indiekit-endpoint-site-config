@@ -2769,9 +2769,9 @@ test("POST /pages creates a page:<slug> doc and 303-redirects to its editor", as
 
 test("POST /pages accepts the `slug` body field as an alias for route", async () => {
   const ik = makeIndiekit({ compositions: [homepageDoc()] });
-  const res = await callRoute(makeRouter(ik), "post", "/pages", { slug: "notes", title: "Notes" });
-  assert.equal(res.redirected.url, "/site-config/design/pages/notes?created=1");
-  assert.ok(ik._db.stores.compositions.get("page:notes"));
+  const res = await callRoute(makeRouter(ik), "post", "/pages", { slug: "uses", title: "Uses" });
+  assert.equal(res.redirected.url, "/site-config/design/pages/uses?created=1");
+  assert.ok(ik._db.stores.compositions.get("page:uses"));
 });
 
 test("POST /pages rejects a reserved slug (auth) with a clear flash, no doc created", async () => {

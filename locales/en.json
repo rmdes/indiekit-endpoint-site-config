@@ -47,7 +47,7 @@
         },
         "avatar": {
           "label": "Avatar URL",
-          "hint": "URL of your profile photo for the h-card"
+          "hint": "Your profile photo: a full address, or a path on this site such as /media/me.jpg"
         },
         "pronoun": {
           "label": "Pronouns",
