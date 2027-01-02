@@ -124,14 +124,6 @@
       },
       "description": "Description",
       "tagline": "Slogan",
-      "logo": {
-        "label": "Logo",
-        "hint": "Affiché devant le titre du site, et transmis aux moteurs de recherche. Une adresse complète, ou un chemin sur ce site comme /media/logo.png"
-      },
-      "favicon": {
-        "label": "Icône du site",
-        "hint": "La petite image dans l'onglet du navigateur. Carrée, PNG ou SVG"
-      },
       "defaultOgImage": {
         "label": "Image de partage par défaut",
         "hint": "Affichée quand une page sans image est partagée, 1200 sur 630 pixels. Laissez vide pour utiliser la carte faite avec le nom et les couleurs du site"
@@ -188,6 +180,15 @@
         "surfaceHint": "Arrière-plan des cartes, panneaux, barres latérales et autres zones de contenu qui se trouvent au-dessus de l'arrière-plan de la page.",
         "border": "Bordure",
         "borderHint": "Séparateurs et contours pour les cartes, les champs de formulaire et les cellules de tableau."
+      },
+      "pictures": "Logo et icône",
+      "logo": {
+        "label": "Logo",
+        "hint": "Affiché devant le titre du site, et transmis aux moteurs de recherche. Une adresse complète, ou un chemin sur ce site comme /media/logo.png"
+      },
+      "favicon": {
+        "label": "Icône du site",
+        "hint": "La petite image dans l'onglet du navigateur. Carrée, PNG ou SVG"
       },
       "typography": "Typographie",
       "fontSans": "Police sans-serif",

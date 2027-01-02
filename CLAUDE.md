@@ -49,22 +49,21 @@ locales/                # i18n strings (multiple languages)
 4. Mount admin routes (protected by session auth)
 5. Mount public API routes
 
-### Start-up work (`#start`, run from the `routes` getter)
+### Start-up work
 
-Indiekit reads `routes` once, when every plugin is loaded and the database is
-open. In `init()` neither is certain: plugins load one by one, and from
-1.0.0-beta.33 the database opens after them. So `init()` only registers things;
-everything that reads the database, scans the other plugins or writes a file is
-in `#start`:
+`init()` registers things and starts a 5-second timer, like the CV plugin does to
+restore its file. The plugins after this one load later and, from 1.0.0-beta.33,
+so does the database. The timer waits for both; `destroy()` clears it.
 
-- seed and back-fill settings, then write `theme.css`, `critical.css`,
-  `site-config.json` and `homepage.json`. **Without a database none of these is
-  written**: every setting would read as its default and replace the real ones;
-- scan the plugins' `blocks` and write `block-catalog.json`;
-- migrations, then the composition files.
+- Once every plugin is loaded: scan their `blocks` and write `block-catalog.json`.
+- Once there is a database: seed and back-fill settings, write `theme.css`,
+  `critical.css`, `site-config.json` and `homepage.json`, run the migrations, and
+  write the composition files. **Without a database none of these is written**:
+  every setting would read as its default and replace the real ones.
 
-Write every such file with `writeAtomic()` (`lib/render/write-atomic.js`). Keep
-"generated at" times out of them: the site is built again when one changes.
+Write every such file with `writeAtomic()`, to an address from `dataPath()`, so that
+`contentDir` counts at start and when saving. Keep "generated at" times out of them:
+the site is built again when one changes.
 
 ### MongoDB Collections
 

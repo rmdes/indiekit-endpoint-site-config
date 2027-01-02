@@ -124,14 +124,6 @@
       },
       "description": "Description",
       "tagline": "Tagline",
-      "logo": {
-        "label": "Logo",
-        "hint": "Shown before the site title, and given to search engines. A full address, or a path on this site such as /media/logo.png"
-      },
-      "favicon": {
-        "label": "Site icon",
-        "hint": "The small picture in the browser tab. Square, PNG or SVG"
-      },
       "defaultOgImage": {
         "label": "Default share image",
         "hint": "Shown when a page without its own picture is shared, 1200 by 630 pixels. Leave empty to use the card made from your site's name and colours"
@@ -188,6 +180,15 @@
         "surfaceHint": "Background of cards, panels, sidebars, and other content areas that sit on top of the page background.",
         "border": "Border",
         "borderHint": "Dividers and outlines for cards, form fields, and table cells."
+      },
+      "pictures": "Logo and icon",
+      "logo": {
+        "label": "Logo",
+        "hint": "Shown before the site title, and given to search engines. A full address, or a path on this site such as /media/logo.png"
+      },
+      "favicon": {
+        "label": "Site icon",
+        "hint": "The small picture in the browser tab. Square, PNG or SVG"
       },
       "typography": "Typography",
       "fontSans": "Sans-serif font",

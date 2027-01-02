@@ -23,3 +23,16 @@ test("rejects non-string and empty", () => {
   assert.equal(safeConfigUrl(undefined), null);
   assert.equal(safeConfigUrl("  "), null);
 });
+
+test("safeImageUrl: a full address or a path on this site, as the browser checks it", async () => {
+  const { IMAGE_URL_PATTERN, safeImageUrl } = await import("../lib/validators/config-url.js");
+  const inBrowser = new RegExp(`^(?:${IMAGE_URL_PATTERN})$`, "v");
+  for (const value of ["/media/me.jpg", "https://a.example/me.jpg"]) {
+    assert.equal(safeImageUrl(` ${value} `), value);
+    assert.ok(inBrowser.test(value), value);
+  }
+  for (const value of ["//evil.example/x", "/\\evil.example", "me.jpg", "javascript:alert(1)", "/a b", "", undefined]) {
+    assert.equal(safeImageUrl(value), "", String(value));
+    assert.ok(!inBrowser.test(String(value)), String(value));
+  }
+});
